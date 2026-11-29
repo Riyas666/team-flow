@@ -121,7 +121,7 @@ function UserMenu() {
           Profile
         </DropdownMenuItem>
 
-        <DropdownMenuItem>
+        <DropdownMenuItem onClick={()=>navigate({ to: '/workspace-settings-'})}>
           Settings
         </DropdownMenuItem>
 
@@ -223,35 +223,66 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
   const routerState = useRouterState()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
-  const [workspace, setWorkspace] = useState({
-  name: 'TeamFlow',
-  logo: '',
-})
-
-useEffect(() => {
-  async function loadWorkspaceBranding() {
-    try {
-      const response = await apiRequest<{
-        success: boolean
-        data: {
-          name: string
-          logo?: string
-        }
-      }>('/api/company/settings')
-
-      setWorkspace({
-        name: response.data.name || 'TeamFlow',
-        logo: response.data.logo || '',
-      })
-    } catch (error) {
-      console.error('Failed to load workspace branding:', error)
-    }
-  }
-
-  loadWorkspaceBranding()
-}, [])
-
   const currentPath = routerState.location.pathname
+  const [workspace, setWorkspace] = useState({
+    name: 'TeamFlow',
+    logo: '',
+    description: 'Team work execution platform',
+  })
+
+  useEffect(() => {
+    let cancelled = false
+    const token = sessionStorage.getItem('teamflow_token')
+
+    // The workspace settings endpoint requires authentication.
+    // Do not call it on the public authentication page.
+    if (!token || currentPath === '/auth' || currentPath.startsWith('/auth/')) {
+      setWorkspace({
+        name: 'TeamFlow',
+        logo: '',
+        description: 'Team work execution platform',
+      })
+      return
+    }
+
+    async function loadWorkspaceBranding() {
+      try {
+        const response = await apiRequest<{
+          success: boolean
+          data: {
+            name: string
+            logo?: string
+            description?: string
+          }
+        }>('/api/company/settings')
+
+        if (cancelled) return
+
+        setWorkspace({
+          name: response.data?.name || 'TeamFlow',
+          logo: response.data?.logo || '',
+          description:
+            response.data?.description || 'Team work execution platform',
+        })
+      } catch (error) {
+        if (!cancelled) {
+          console.error('Failed to load workspace branding:', error)
+          setWorkspace({
+            name: 'TeamFlow',
+            logo: '',
+            description: 'Team work execution platform',
+          })
+        }
+      }
+    }
+
+    void loadWorkspaceBranding()
+
+    return () => {
+      cancelled = true
+    }
+  }, [currentPath])
+
   const userRole = sessionStorage.getItem('teamflow_role')
 
 const visibleNavItems = NAV_ITEMS.filter((item) => {
@@ -313,6 +344,9 @@ const visibleNavItems = NAV_ITEMS.filter((item) => {
       <img
         src={workspace.logo}
         alt={`${workspace.name} logo`}
+        onError={() =>
+          setWorkspace((current) => ({ ...current, logo: '' }))
+        }
         className="h-9 w-9 shrink-0 rounded-lg border bg-white object-contain p-0.5"
       />
     ) : (
@@ -372,10 +406,15 @@ const visibleNavItems = NAV_ITEMS.filter((item) => {
 
         {/* Sidebar footer */}
         <div className="border-t border-sidebar-border p-3">
-          <div className="rounded-lg bg-sidebar-accent/50 p-3">
-            <p className="text-xs font-medium">TeamFlow</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Team work execution platform
+          <div className="min-w-0 rounded-lg bg-sidebar-accent/50 p-3">
+            <p className="truncate text-xs font-medium" title={workspace.name}>
+              {workspace.name}
+            </p>
+            <p
+              className="mt-1 line-clamp-2 break-words text-xs text-muted-foreground"
+              title={workspace.description}
+            >
+              {workspace.description}
             </p>
           </div>
         </div>
@@ -400,7 +439,10 @@ const visibleNavItems = NAV_ITEMS.filter((item) => {
     <img
       src={workspace.logo}
       alt={`${workspace.name} logo`}
-      className="h-8 w-8 rounded-md border bg-white object-contain p-0.5"
+      onError={() =>
+        setWorkspace((current) => ({ ...current, logo: '' }))
+      }
+      className="h-8 w-8 shrink-0 rounded-md border bg-white object-contain p-0.5"
     />
   ) : (
     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
